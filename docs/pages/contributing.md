@@ -1,6 +1,6 @@
 # Contributing
 
-Contributions are welcome, for instance new ASCII art objects or options for the ASCII file format.
+Contributions are welcome, for instance new Cowsay characters, ASCII art objects or options for the ASCII file format. [How it works](internals.md) explains the main parts of the code.
 
 ## Adding a Cowsay character
 
@@ -12,6 +12,29 @@ Add a text file to `src/asciistuff/cowsay/characters/`. Its name, without the `.
 | `{eyes}` | both eyes (2 characters) |
 | `{left}`, `{right}` | one eye each (1 character), when the eyes are separate |
 | `{tongue}` | the tongue (2 characters, which are spaces by default) |
+
+For instance, a file named `fish.txt`:
+
+```text
+   {thoughts}
+    {thoughts}
+      ><((({left}>
+```
+
+Check the result in the terminal, with and without options:
+
+```console
+$ asciistuff cowsay -c fish Blub
+ ______
+< Blub >
+ ------
+   \
+    \
+      ><(((o>
+$ asciistuff cowsay -c fish -e dead -t Blub
+```
+
+The tests check that every character can be drawn. Also add its name to the [list](characters.md#list) in the documentation.
 
 Only add drawings that are yours or whose license is compatible with the GPLv3. In the latter case, mention the source in `src/asciistuff/cowsay/cowacter.py`.
 

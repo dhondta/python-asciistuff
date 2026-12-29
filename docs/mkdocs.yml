@@ -8,9 +8,15 @@ copyright: Copyright &copy; 2021 Alexandre D'Hondt
 docs_dir: pages
 nav:
   - Home: index.md
-  - ASCII objects: objects.md
-  - ASCII file format: file.md
-  - Helper functions: functions.md
+  - Installation: installation.md
+  - Getting started: getting-started.md
+  - Command-line tool: cli/asciistuff.md
+  - Python API:
+    - ASCII objects: objects.md
+    - Cowsay characters: characters.md
+    - ASCII file format: file.md
+    - Helper functions: functions.md
+  - How it works: internals.md
   - Contributing: contributing.md
 extra:
   generator: false

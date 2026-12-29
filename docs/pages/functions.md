@@ -1,109 +1,107 @@
 # Helper functions
 
-A few helper functions are available for loading ASCII arts.
+These functions return a string, ready to be printed, for the most common uses.
 
-## Command-line tool
-
-### `asciistuff`
-
-The `asciistuff` command displays an ASCII file. The `.asc` extension can be omitted:
-
-```sh
-asciistuff test.asc
-```
-
-![](img/asciistuff-script.png)
-
-### `asciistuff cowsay`
-
-The `cowsay` subcommand displays a message with a [Cowsay character](objects.md#cowsay):
-
-```sh
-asciistuff cowsay Hello world                   # default character
-asciistuff cowsay -c robot -e happy Hello       # choose the character and its eyes
-asciistuff cowsay -r -t Hello                   # random character that thinks
-fortune | asciistuff cowsay -c owl              # read the message from the standard input
-asciistuff cowsay -l                            # list the characters ; -E lists the eyes
-```
-
-The characters and eyes that are not safe for work are only listed or randomly chosen with `-x`.
-
-!!! note "Coming from `cowpy`"
-    
-    ASCIIstuff no longer depends on [`cowpy`](https://github.com/jeffbuttars/cowpy), hence it does not install its command anymore. The subcommand supports the same options, except `--copy`, so that an alias can replace it: `alias cowpy="asciistuff cowsay"`.
-
-!!! note "File named `cowsay.asc`"
-    
-    As `cowsay` is a subcommand, the extension is required for displaying a file with this name: `asciistuff cowsay.asc`.
+| Function | Use |
+|----------|-----|
+| [`from_file`](#loading-an-ascii-file) | get the rendered content of an ASCII file |
+| [`get_banner`](#getting-a-banner) | get a title, an ASCII file or an image, or a combination of these |
+| [`get_quote`](#getting-a-quote) | get a random quote from a CSV file |
 
 ## Loading an ASCII file
 
-The function `from_file` is a shortcut to read a `.asc` file and render it as a string.
+`from_file(path)` reads a file in the [ASCII file format](file.md) and renders it:
 
+```pycon
+>>> from asciistuff import AsciiFile, Banner
+>>> f = AsciiFile()
+>>> f['title', {'adjust': "left"}] = Banner("Test", font="small")
+>>> f.save("test.asc")
+>>> from asciistuff import from_file
+>>> print(from_file("test.asc"))
+ _____       _
+|_   _|__ __| |_
+  | |/ -_|_-<  _|
+  |_|\___/__/\__|
 ```
->>> import asciistuff
->>> print(asciistuff.from_file("test.asc"))
-###  ###   ##  ###  
- #   #    #     #   
- #   ##    #    #   
- #   #      #   #   
- #   ###  ##    #   
-                    
 
-                                                        "[3mA nice quote[0m",
-                                                                     [2mme[0m
-                                                                               
-```
+It is the same as `str(AsciiFile("test.asc"))`.
 
 ## Getting a banner
 
-The function `get_banner` is a shortcut to make an ASCII art consisting of a banner text and a logo or what is defined in the given ASCII file. By default, any file with the extension `.asc`, `.jpg`, `.jpeg` or `.png` is considered.
+`get_banner` combines a title with the content of a file.
 
-This function has the following options:
+| Option | Default | Description |
+|--------|---------|-------------|
+| `text` | `None` | title, displayed as a [banner](objects.md#banner) with a random font |
+| `path` | `None` | path to an ASCII file, an image or a folder |
+| `img_ext` | `(".jpg", ".jpeg", ".png")` | extensions to be considered as images |
+| `styles` | `{}` | [style](file.md#style) for each section, by name |
 
-- `text` (string ; defaults to `None`, meaning no banner text): banner text to be displayed
-- `path` (string ; defaults to `None`, meaning no additional items): path to a valid file (ASCII file or image) or folder in which a valid file should be searched for
-- `img_ext` (tuple ; defaults to JPG and PNG extensions): list of Pillow-compatible image extensions
-- `styles` (dictionary ; default is empty): [styling parameters](file.md) per section, for the sections `title` (the banner text) and `logo` (the image) ; `logo` also accepts `max_height`, the maximum height of the image in lines (default is `20`)
+The result depends on `path`:
 
-For instance, `get_banner("test", "logo.png", styles={'title': {'fgcolor': "lolcat"}, 'logo': {'max_height': 10}})`.
+| `path` | Result |
+|--------|--------|
+| not set | the title alone |
+| ASCII file | the content of the file, below the title if the file has no section named `title` |
+| image | the title, then the image converted to text in a section named `logo` |
+| folder | same as above, with a random ASCII file or image from this folder |
+| folder with no such file, or file with another extension | the title alone |
 
+It returns `None` if there is nothing to display. A `FileNotFoundError` is raised if `path` is an ASCII file or an image that does not exist.
+
+`styles` applies to the sections that the function creates, `title` and `logo`. For `logo`, it also accepts `max_height`, the maximum number of lines of the image (default: 20):
+
+```pycon
+>>> from asciistuff import get_banner
+>>> print(get_banner(path="smiley.png", styles={'logo': {'adjust': "left", 'max_height': 10}}))
+    ,/((/.
+  ,*(/../(*,
+ .#.      ,#.
+ #, #*  *% ,%
+.#  //  /(  */
+.*          */
+ #, */,,/*  %
+ .#, .//. ,#.
+  ,*(.,,.(*.
+    .((((.
 ```
->>> import asciistuff
->>> print(asciistuff.get_banner("test"))
-                                                                               
-                                                                               
-                               #              #                                
-                              ####  ##   ### ####                              
-                               #   #  # #     #                                
-                               #   #### ##    #                                
-                               #   #      ##  #                                
-                               #   #       #  #                                
-                                ##  ### ###    ##                              
-                                                                               
-
->>> print(asciistuff.get_banner(path="."))
-###  ###   ##  ###  
- #   #    #     #   
- #   ##    #    #   
- #   #      #   #   
- #   ###  ##    #   
-                    
-
-                                                        "[3mA nice quote[0m",
-                                                                     [2mme[0m
-                                                                               
-```
-
-Note that, in the first case, only a text is provided and its default style is centered. In the second case, no banner text is provided but a `.asc` file was found through a random selection in the current folder, holding a banner and a quote.
-
 
 ## Getting a quote
 
-The function `get_quote` gets a random quote from a CSV file that should at least contain the columns "`author`" and "`quote`". Only printable ASCII characters are supported.
+`get_quote` returns a random quote from a CSV file.
 
-This function has the following options:
+| Option | Default | Description |
+|--------|---------|-------------|
+| `path` | `"quotes.csv"` | path to the CSV file |
+| `style` | `{}` | [style](file.md#style) of the quote ; it also accepts `cowsay`, as for [`Quote`](objects.md#quote) |
 
-- `path` (string ; defaults to "`quotes.csv`"): path to the CSV file
-- `style` (dictionary ; default is empty): [styling parameters](file.md) ; it also accepts `cowsay`, the cowsay settings of the [`Quote`](objects.md#quote) object
+The file shall have a header with the columns `quote` and `author`, in any order. Other columns and blank rows are ignored:
 
+```csv
+quote,author
+Readability counts.,Tim Peters
+```
+
+```pycon
+>>> from asciistuff import get_quote
+>>> print(get_quote("quotes.csv"))
+                             "Readability counts.",
+                                         Tim Peters
+>>> print(get_quote("quotes.csv", {'adjust': "left", 'cowsay': "crab"}))
+ ________________________
+/ "Readability counts.", \
+\             Tim Peters /
+ ------------------------
+     \
+      \  (\/)       (\/)
+       \   \  o   o  /
+            \_|___|_/
+           /         \
+          |  \_____/  |
+           \         /
+            '-------'
+           /\ /\ /\ /\
+```
+
+A `ValueError` is raised if the file does not exist, has no quote or lacks a column, or if the chosen quote has characters that are not printable ASCII.
