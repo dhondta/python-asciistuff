@@ -1,0 +1,8 @@
+     {thoughts}
+      {thoughts}     .-----.
+       {thoughts}   /       \
+          |  {left}   {right}  |
+          |    O    |
+          |    {tongue}   |
+          |  .   .  |
+          '\/ \_/ \/'

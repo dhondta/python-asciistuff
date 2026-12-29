@@ -3,6 +3,7 @@
 """Lolcat class tests.
 
 """
+import re
 from asciistuff import *
 from unittest import TestCase
 
@@ -38,4 +39,10 @@ class TestLolcat(TestCase):
         self.assertEqual(Lolcat.ctr, ctr)
         l = Lolcat(Banner(TEXT), mode=16, seed=1)
         self.assertEqual(Lolcat.ctr, 1)
-
+    
+    def test_lolcat_escape_codes(self):
+        # only valid foreground colors shall be used, including for bright ones
+        codes = set(map(int, re.findall(r"\x1b\[(\d+)m", str(Lolcat("x" * 200, mode=16, seed=1)))))
+        self.assertLessEqual(codes, {0} | set(range(30, 38)) | set(range(90, 98)))
+        # escape codes from the input text are removed, whatever their number of parameters
+        self.assertEqual(repr(Lolcat("\x1b[1;2;3;4mab")), "ab\n")

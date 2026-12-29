@@ -29,8 +29,8 @@ class Banner(Object):
         self.__fontset = fontset
         self._autofont = font is None or autofont
         self.width = width or get_terminal_size().columns
+        self.multiline = multiline  # required by text's property setter
         self.text = text
-        self.multiline = multiline
         self.font = font
         str(self)
         self._autofont = autofont
@@ -78,7 +78,7 @@ class Banner(Object):
             # 3. test for rendering the banner
             try:
                 s = self.__render(name)
-            except CharNotPrinted as e:
+            except (CharNotPrinted, ObjectTooLarge) as e:
                 name = _raise_or_get(str(e))
                 continue
             # 4. test for the height of the rendered banner (if not multiline)
@@ -104,12 +104,13 @@ class Banner(Object):
     
     @text.setter
     def text(self, text):
-        if len(text) == 0:
+        if len(text.strip()) == 0:
             raise ValueError("Empty text")
         # consider that, whatever the font, the text will always have a width of at least 2 characters per letter ;
         #  therefore, in order to save time, figlets computation can be spared by checking first the length with regard
         #  to the width before setting any font with PyFiglet
-        if max(map(len, wrap(text))) > .5 * self.width:
+        #  (when multiline, the text can be split between words)
+        if max(map(len, text.split() if self.multiline else wrap(text))) > .5 * self.width:
             raise ValueError("Text is too big or width is too small")
         self.__text = text
         if len(self.__fontset) == 0:

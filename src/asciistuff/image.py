@@ -1,5 +1,25 @@
 # -*- coding: UTF-8 -*-
-from collections import Counter
+"""Conversion of images to ASCII arts.
+
+This module is adapted from https://github.com/ajalt/pyasciigen, distributed with the following notice:
+
+Copyright (c) 2012 AJ Alt
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the Software without restriction, including without limitation the
+rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit
+persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the
+Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE
+WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+"""
+from math import ceil
 from PIL import Image as PILImg, ImageDraw, ImageEnhance, ImageFont
 
 from .__common__ import *
@@ -8,14 +28,9 @@ __all__ = ["Image"]
 
 
 FONT_TYPES = tuple([getattr(ImageFont, attr) for attr in dir(ImageFont) if attr.endswith("Font")])
-# from Pillow 10, getsize is deprecated ; getbbox or getlength shall be used instead
-#  this monkey-patches the ImageFont class to avoid the issue
-_getsize = lambda self, text, *args, **kwargs: self.getbbox(text, *args, **kwargs)[-2:]
-for font_type in FONT_TYPES:
-    if not hasattr(font_type, "getsize"):
-        font_type.getsize = _getsize
 
 
+get_size    = lambda font, text: tuple(max(1, ceil(x)) for x in font.getbbox(text)[-2:])
 is_PIL_font = lambda f: isinstance(f, FONT_TYPES)
 
 
@@ -25,13 +40,13 @@ class Image(Object):
     This converts an image (JPG, PNG, ... ; anything that can be opened with PIL) to an ASCII art using an input
      character set and the character density to match input image's brightness and contrast.
      
-    This class is inspired from: https://raw.githubusercontent.com/ajalt/pyasciigen/master/asciigen.py
+    This class is adapted from: https://raw.githubusercontent.com/ajalt/pyasciigen/master/asciigen.py
     
     :param path:       path to the image
     :param width:      desired width in characters
     :param brightness: image's brightness
     :param contrast:   image's contrast
-    :param font:       name of a custom font
+    :param font:       PIL font object or path to a custom font (TrueType, OpenType or PIL bitmap font)
     :param charset:    character set for the ASCII art
     
     NB: system's fonts can be found back with e.g. the following commands:
@@ -89,11 +104,11 @@ class Image(Object):
     def charset(self, value):
         def __char_density(c):
             # get the number of pixels from a rendered character
-            i = PILImg.new("1", self.__font.getsize(c), color=255)
-            ImageDraw.Draw(i).text((0, 0), c, font=self.__font)
-            return Counter(i.getdata())[0]
+            i = PILImg.new("1", get_size(self.__font, c), color=255)
+            ImageDraw.Draw(i).text((0, 0), c, fill=0, font=self.__font)
+            return i.histogram()[0]
         # sort the charset, taking character densities into account
-        self.__charset = "".join(list(sorted(set(value), key=__char_density, reverse=True)))
+        self.__charset = "".join(list(sorted(dict.fromkeys(value), key=__char_density, reverse=True)))
     
     @property
     def charsize(self):
@@ -116,12 +131,18 @@ class Image(Object):
     
     @font.setter
     def font(self, font):
-        self.__font = ImageFont.load_default() if font is None else ImageFont.load(font) if isinstance(font, str) else \
-                      font if is_PIL_font(font) else None
-        if self.__font is None:
+        if font is None:
+            font = ImageFont.load_default()
+        elif isinstance(font, str):
+            try:
+                font = ImageFont.truetype(font)
+            except OSError:
+                font = ImageFont.load(font)
+        if not is_PIL_font(font):
             raise ValueError("Bad font")
+        self.__font = font
         # get the size of a sample character
-        self.__charsize = self.__font.getsize("X")
+        self.__charsize = get_size(self.__font, "X")
     
     @property
     def image(self):
@@ -130,12 +151,17 @@ class Image(Object):
     @image.setter
     def image(self, path):
         # reset the image object and its related parameters
-        self.__img = PILImg.open(str(path))
+        with PILImg.open(str(path)) as i:
+            # some modes (e.g. palette-based images) do not support brightness and contrast enhancement
+            self.__img = i.convert(i.mode if i.mode in ["L", "LA", "RGB", "RGBA"] else "RGB")
         self.__brightness = 1
         self.__contrast = 1
         # as characters are not squares, take the character ratio into account
-        self.__size = [self.__img.size[0] / float(self.__charsize[0]), self.__img.size[1] / float(self.__charsize[1])]
-        self.__aspectratio = self.__size[0] / float(self.__size[1])
+        w, h = self.__img.size[0] / self.__charsize[0], self.__img.size[1] / self.__charsize[1]
+        self.__aspectratio = w / h
+        # keep the current width, if any, when replacing the image
+        self.__size = [getattr(self, "_Image__size", [w])[0], h]
+        self.width = None
     
     @property
     def height(self):
@@ -143,9 +169,9 @@ class Image(Object):
     
     @height.setter
     def height(self, value):
-        self.__size[1] = int(round(value or self.__size[1]))
+        self.__size[1] = max(1, round(value or self.__size[1]))
         # adapt the width with the original aspect ratio
-        self.__size[0] = int(round(self.__size[1] * self.__aspectratio))
+        self.__size[0] = max(1, round(self.__size[1] * self.__aspectratio))
     
     @property
     def size(self):
@@ -161,7 +187,7 @@ class Image(Object):
     
     @width.setter
     def width(self, value):
-        self.__size[0] = int(round(value or self.__size[0]))
+        self.__size[0] = max(1, round(value or self.__size[0]))
         # adapt the height with the original aspect ratio
-        self.__size[1] = int(round(self.__size[0] / self.__aspectratio))
+        self.__size[1] = max(1, round(self.__size[0] / self.__aspectratio))
 

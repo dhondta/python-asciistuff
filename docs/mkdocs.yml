@@ -7,7 +7,7 @@ edit_uri: edit/main/docs/pages/
 copyright: Copyright &copy; 2021 Alexandre D'Hondt
 docs_dir: pages
 nav:
-  - Introduction: index.md
+  - Home: index.md
   - ASCII objects: objects.md
   - ASCII file format: file.md
   - Helper functions: functions.md
@@ -44,7 +44,6 @@ theme:
         name: Switch to light mode
   features:
     - content.code.copy
-    - navigation.sections
     - navigation.top
     - toc.follow
 use_directory_urls: false

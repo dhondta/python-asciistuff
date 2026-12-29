@@ -4,7 +4,9 @@
 
 """
 import os
+import re
 from asciistuff import *
+from shutil import get_terminal_size
 from unittest import TestCase
 
 
@@ -87,4 +89,62 @@ class TestAsciiFile(TestCase):
         p['fgcolor'] = "lolcat"
         self.assertIsNone(self.f.__setitem__(['test', p], "TEST"))
         self.assertIsNotNone(self.f.text)
-
+    
+    def test_ascii_file_round_trip(self):
+        self.addCleanup(os.remove, "round-trip.asc")
+        f = AsciiFile()
+        self.assertRaises(ValueError, f.save)
+        f['My-title_1', {'adjust': "right", 'fgcolor': "lightred_ex"}] = "TEST\n\n"
+        f['logo'] = "LOGO"
+        f['quote', {'bgcolor': "blue"}] = Quote("Test string", "Joe")
+        f.save("round-trip")
+        self.assertEqual(f.path, "round-trip.asc")
+        for _ in range(2):
+            g = AsciiFile(f.path)
+            self.assertEqual(list(g.sections), list(f.sections))
+            self.assertEqual(repr(g), repr(f))
+            self.assertEqual(str(g), str(f))
+            g.save()
+        f['bad name'] = "TEST"
+        self.assertRaises(ValueError, f.save)
+    
+    def test_ascii_file_main_section(self):
+        f = AsciiFile()
+        f += "a"
+        f += "b"
+        self.assertEqual(f['main'][0], "a\nb")
+        f['main'] = Quote("Test string", "Joe")
+        f += "c"
+        self.assertTrue(f['main'][0].endswith("\nc"))
+        # bad format, nothing changes
+        r = repr(f)
+        self.assertRaises(ValueError, f.__add__, "d\n.section: test[adjust=bad]\ne")
+        self.assertEqual(repr(f), r)
+    
+    def test_ascii_file_colors(self):
+        codes = {'black': (30, 40), 'white': (37, 47), 'reset': (39, 49), 'lightblack_ex': (90, 100),
+                 'lightwhite_ex': (97, 107)}
+        for name, (fg, bg) in codes.items():
+            f = AsciiFile()
+            f['test', {'fgcolor': name, 'bgcolor': name}] = "TEST"
+            self.assertTrue(str(f).startswith("\x1b[%dm\x1b[%dm" % (bg, fg)))
+    
+    def test_ascii_file_rendering(self):
+        w = get_terminal_size().columns
+        plain = lambda f: re.sub(r"\x1b\[[0-9;]*m", "", str(f))
+        # escape codes do not count for adjusting ; sections with no style do not run together
+        f = AsciiFile()
+        f['q'] = "\x1b[3mab\x1b[0m"
+        self.assertEqual(plain(f), "ab".center(w) + "\n ")
+        f = AsciiFile()
+        f += {'a': "x", 'b': "y"}
+        self.assertEqual(str(f), "x\ny\n ")
+        # background and foreground colors can be combined
+        for fg in ["lolcat", "random", "red"]:
+            f = AsciiFile()
+            f['q', {'bgcolor': "green", 'fgcolor': fg}] = "ab"
+            self.assertTrue(str(f).startswith("\x1b[42m"))
+            self.assertEqual(plain(f), "ab".center(w) + "\n ")
+        # the color applies after a reset code from the content too
+        f['q', {'fgcolor': "red"}] = "\x1b[3ma\x1b[0mb"
+        self.assertIn("\x1b[0m\x1b[31mb", str(f))

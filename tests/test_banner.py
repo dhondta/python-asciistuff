@@ -52,4 +52,10 @@ class TestBanner(TestCase):
     def test_banner_fontset(self):
         self.assertRaises(ValueError, Banner, TEXT, 50, "rounded", False, True, [BAD_FONT])
         self.assertRaises(ValueError, Banner, TEXT, 50, "rounded", False, True, [])
-
+    
+    def test_banner_multiline_long_text(self):
+        # only the longest word matters when the text can be split between words
+        text = "many short words in a rather long text line ok"
+        self.assertRaises(ValueError, Banner, text, 80, "small")
+        self.assertIsNotNone(str(Banner(text, 80, "small", multiline=True)))
+        self.assertRaises(ValueError, Banner, " ")

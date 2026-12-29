@@ -1,7 +1,17 @@
 # -*- coding: UTF-8 -*-
+"""Rainbow coloring of texts.
+
+This module is adapted from https://github.com/tehmaze/lolcat, distributed with the following notice:
+
+"THE BEER-WARE LICENSE" (Revision 43~maze)
+
+<maze@pyth0n.org> wrote these files. As long as you retain this notice you
+can do whatever you want with this stuff. If we meet some day, and you think
+this stuff is worth it, you can buy me a beer in return.
+
+"""
 from math import pi, sin
 from os import environ
-from random import randint
 
 from .__common__ import *
 
@@ -9,7 +19,6 @@ from .__common__ import *
 __all__ = ["Lolcat"]
 
 
-ANSI_REGEX  = re.compile(r'\x1b\[(\d+)(;\d+)?(;\d+)?[m|K]')
 ANSI_COLORS = [(0, 0, 0), (205, 0, 0), (0, 205, 0), (205, 205, 0), (0, 0, 238), (205, 0, 205), (0, 205, 205),
                (229, 229, 229), (127, 127, 127), (255, 0, 0), (0, 255, 0), (255, 255, 0), (92, 92, 255),
                (255, 0, 255), (0, 255, 255), (255, 255, 255)]
@@ -24,11 +33,11 @@ class Lolcat(Object):
     
     This converts a text to rainbow colored ASCII.
      
-    This class is inspired from: https://github.com/tehmaze/lolcat/blob/master/lolcat
+    This class is adapted from:  https://github.com/tehmaze/lolcat/blob/master/lolcat
     Thanks to:                   <maze@pyth0n.org>
     
     :param text:   text to be displayed
-    :param mode:   set of fonts to be considered
+    :param mode:   number of colors (8, 16 or 256)
     :param spread: rainbow spread factor
     :param freq:   rainbow colors frequency
     :param seed:   seed for color randomization
@@ -49,7 +58,7 @@ class Lolcat(Object):
         if name in ["freq", "spread"] and (not isinstance(value, (float, int)) or value <= 0):
             raise ValueError("Bad %s ; should be strictly greater than zero" % name)
         elif name == "mode" and value not in [8, 16, 256]:
-            raise ValueError("Bad mode ; should 8, 16 or 256")
+            raise ValueError("Bad mode ; should be 8, 16 or 256")
         elif name == "seed":
             if not isinstance(value, int):
                 raise ValueError("Bad seed ; should be an integer")
@@ -61,14 +70,15 @@ class Lolcat(Object):
     def __str__(self):
         s = ""
         for line in self.text.split("\n"):
-            l = ""
-            for i, char in enumerate(ANSI_REGEX.sub("", line.rstrip())):
+            line = strip_escape_codes(line)
+            l, text = "", line.rstrip()
+            for i, char in enumerate(text):
                 r, g, b = rgb = rainbow(self.freq, Lolcat.ctr + i / self.spread)
                 if self.mode in [8, 16]:
                     matches = [(distance(c, map(int, rgb)), i) for i, c in enumerate(ANSI_COLORS[:self.mode])]
                     matches.sort()
                     color = matches[0][1]
-                    seq = "3%d" % color
+                    seq = str(30 + color if color < 8 else 82 + color)  # bright colors are 90 to 97
                 else:
                     gray_possible = True
                     sep = 2.5
@@ -82,7 +92,7 @@ class Lolcat(Object):
                     seq = "38;5;%d" % color
                 l += "\x1b[%sm" % seq + char
             Lolcat.ctr += 1
-            s += l + "\n"
+            s += l + line[len(text):] + "\n"  # keep trailing spaces, with no color
         Lolcat.ctr += 1
         return s + "\x1b[0m"
 

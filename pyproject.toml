@@ -28,26 +28,28 @@ version = {attr = "asciistuff.__info__.__version__"}
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+"*" = ["*.txt"]
+"asciistuff.cowsay" = ["characters/*.txt"]
+
 [project]
 name = "asciistuff"
 authors = [
   {name="Alexandre D'Hondt", email="alexandre.dhondt@gmail.com"},
 ]
 description = "Library for producing ASCII arts from a text or an image"
-license = {file = "LICENSE"}
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE"]
 keywords = ["python", "development", "programming", "ascii-art", "banner-generator", "quote-generator", "cowsay"]
 requires-python = ">=3.10,<4"
 classifiers = [
   "Development Status :: 5 - Production/Stable",
   "Environment :: Console",
   "Intended Audience :: Developers",
-  "License :: OSI Approved :: GNU General Public License v3 or later (GPLv3+)",
   "Programming Language :: Python :: 3",
   "Topic :: Software Development :: Libraries :: Python Modules",
 ]
 dependencies = [
-  "colorama",
-  "cowpy>=1.1.5",
   "pillow>=11.2.0",
   "PyFiglet>=1.0.3",
 ]
@@ -58,7 +60,7 @@ file = "README.md"
 content-type = "text/markdown"
 
 [project.urls]
-documentation = "https://python-asciistuff.readthedocs.io/en/latest/?badge=latest"
+documentation = "https://python-asciistuff.readthedocs.io/en/latest/"
 homepage = "https://github.com/dhondta/python-asciistuff"
 issues = "https://github.com/dhondta/python-asciistuff/issues"
 repository = "https://github.com/dhondta/python-asciistuff"

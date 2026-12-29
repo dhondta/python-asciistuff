@@ -2,6 +2,19 @@
 
 Contributions are welcome, for instance new ASCII art objects or options for the ASCII file format.
 
+## Adding a Cowsay character
+
+Add a text file to `src/asciistuff/cowsay/characters/`. Its name, without the `.txt` extension, is the name of the character (lowercase letters only). The drawing starts right under the bubble and can contain the following placeholders:
+
+| Placeholder | Replaced with |
+|-------------|---------------|
+| `{thoughts}` | the line from the bubble to the character (1 character) |
+| `{eyes}` | both eyes (2 characters) |
+| `{left}`, `{right}` | one eye each (1 character), when the eyes are separate |
+| `{tongue}` | the tongue (2 characters, which are spaces by default) |
+
+Only add drawings that are yours or whose license is compatible with the GPLv3. In the latter case, mention the source in `src/asciistuff/cowsay/cowacter.py`.
+
 ## Reporting issues
 
 Open an issue on [GitHub](https://github.com/dhondta/python-asciistuff/issues) and include:

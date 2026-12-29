@@ -28,26 +28,25 @@ class Quote(Object):
     def __str__(self):
         c = self.cowsay
         if c:
-            t = strip_escape_codes(self.text)
             if isinstance(c, str):
-                t = str(Cowsay(t, self.width, c))
-            elif isinstance(c, (list, tuple)) and len(c) == 2 and isinstance(c[1], dict):
-                t = str(Cowsay(t, self.width - 2, c[0], **c[1]))
-            else:
+                c = (c, {})
+            elif not (isinstance(c, (list, tuple)) and len(c) == 2 and isinstance(c[1], dict)):
                 raise ValueError("Bad cowsay parameters")
+            # use the same text width as Cowsay so that it does not wrap the lines again
+            t = str(Cowsay(strip_escape_codes(self.__format(self.width-6)), self.width, c[0], **c[1]))
         else:
             t = self.text
         Object.check_width(t, self.width)
         return t
     
+    def __format(self, width):
+        # wrap and align the raw text first, then add the escape codes, as these would count in the width
+        lines = wrap("\"{}\",".format(self.quote.strip()), width)
+        w, q = max(map(len, lines)), "\n".join(lines)
+        end = q.rindex("\"")
+        q = "\"\x1b[3m" + q[1:end] + "\x1b[0m" + q[end:]
+        return "\n".join([q] + [" " * (w - len(l)) + f"\x1b[2m{l}\x1b[0m" for l in wrap(self.source, width)])
+    
     @property
     def text(self):
-        w = self.width-5
-        q = f"\x1b[3m{self.quote}\x1b[0m"
-        t = "\"{}\",".format(q)
-        l = wrap(t, w)
-        t, s = Object.wrap(t, w), Object.wrap(self.source, w)
-        w = max(map(len, l))
-        t += "\n" + f"\x1b[2m{s}\x1b[0m".rjust(w)
-        return t
-
+        return self.__format(self.width-5)

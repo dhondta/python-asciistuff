@@ -2,7 +2,6 @@ import csv
 import os
 import random
 import string
-import warnings
 
 from .__info__ import __author__, __copyright__, __license__, __version__
 from .__common__ import FONTS
@@ -20,9 +19,7 @@ from .quote import *
 from .quote import __all__ as _quote
 
 
-__all__ = _banner + _cowsay + _file + _image + _lolcat + _quote + ["from_file", "get_banner", "get_quote", "FONTS"]
-
-warnings.filterwarnings("ignore")
+__all__ = _banner + _cowsay + _file + _image + _lolcat + _quote + ["from_file", "get_banner", "get_quote"]
 
 
 def from_file(path=None):
@@ -36,7 +33,8 @@ def get_banner(text=None, path=None, img_ext=(".jpg", ".jpeg", ".png"), styles={
     :param text:    text to be displayed
     :param path:    where a ASCII art could be found (folder or file)
     :param img_ext: image extensions to be considered (must be readable by PIL)
-    :param styles:  section styles, taking default sections "title" and "logo" into consideration
+    :param styles:  section styles, taking default sections "title" and "logo" into consideration ; "logo" also accepts
+                     "max_height", the maximum height of the image in lines (default: 20)
     """
     if path is None:
         if text is None:
@@ -47,7 +45,7 @@ def get_banner(text=None, path=None, img_ext=(".jpg", ".jpeg", ".png"), styles={
         # if path is a folder, randomly choose a valid file
         if os.path.isdir(path):
             _ = [f for f in os.listdir(path) if os.path.isfile(os.path.join(path, f)) and \
-                 any(f.endswith(e) for e in [".asc"] + list(img_ext))]
+                 any(f.lower().endswith(e) for e in [".asc"] + list(img_ext))]
             if len(_) > 0:
                 path = os.path.join(path, random.choice(_))
         # now handle valid file extensions
@@ -59,51 +57,42 @@ def get_banner(text=None, path=None, img_ext=(".jpg", ".jpeg", ".png"), styles={
                 for k, v, p in asc.items():
                     _[k, p] = v
                 asc = _
-        elif any(path.endswith(e) for e in img_ext):
+        elif any(path.lower().endswith(e) for e in img_ext):
             asc = AsciiFile()
             if text is not None:
                 asc["title", styles.get("title", {})] = Banner(text)
-            s = styles.get("logo", {})
-            asc["logo", s] = Image(path)
-            i = asc["logo"][0]
-            i.height = min(i.height, s.get('max_height', 20))
+            s = dict(styles.get("logo", {}))
+            max_height = s.pop('max_height', 20)  # not a section parameter
+            i = Image(path)
+            i.height = min(i.height, max_height)
+            asc["logo", s] = i
         # or retry only using the provided text
         else:
-            return get_banner(text, None, styles)
+            return get_banner(text, styles=styles)
     return str(asc)
 
 
 def get_quote(path="quotes.csv", style={}):
-    """ Get a random file from the given folder and, if it only consists of printable characters, consider it as a
-         banner to be returned.
+    """ Get a random quote from the given CSV file, which shall have the columns "quote" and "author". The quote and its
+         author shall only consist of printable ASCII characters.
     
-    :param folder: where the quotes.csv file shall be searched for
-    :param style:  main section style
+    :param path:  path to the CSV file
+    :param style: main section style ; it also accepts "cowsay", the cowsay settings of the Quote object
     """
     if not os.path.isfile(path) or not path.endswith(".csv"):
         raise ValueError("Not a valid file")
-    # first, count number of rows
-    with open(path) as f:
-        l = sum(1 for row in csv.reader(f))
-    if l <= 1:
-        raise ValueError("Empty quotes file")
-    # then choose a random row index and get it
-    i = random.randrange(0, l - 1)
-    with open(path) as f:
-        reader = csv.reader(f)
-        headers = next(reader)
-        try:
-            i_a, i_q = headers.index('author'), headers.index('quote')
-        except ValueError:
+    with open(path, encoding="utf-8", newline="") as f:
+        reader = csv.DictReader(f)
+        if not {'author', 'quote'} <= set(reader.fieldnames or []):
             raise ValueError("Bad quotes file format")
-        for j, row in enumerate(reader):
-            if i == j:
-                quote = row[i_q], row[i_a]
-                break
+        quotes = [(row['quote'], row['author'] or "") for row in reader if row['quote']]
+    if len(quotes) == 0:
+        raise ValueError("Empty quotes file")
+    quote = random.choice(quotes)
     if not all(c in string.printable for x in quote for c in x):
         raise ValueError("Invalid quote (bad characters)")
+    style = dict(style)
+    cowsay = style.pop('cowsay', None)  # not a section parameter
     asc = AsciiFile()
-    cowsay = style.get('cowsay')
     asc['main', style] = Quote(*quote, cowsay=cowsay)
     return str(asc)
-

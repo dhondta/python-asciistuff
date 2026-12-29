@@ -66,3 +66,17 @@ class TestInit(TestCase):
         self.assertRaises(ValueError, get_quote, BAD1)
         self.assertRaises(ValueError, get_quote, BAD2)
         self.assertRaises(ValueError, get_quote, BAD3)
+    
+    def test_styles(self):
+        lines = get_banner(path=IMG, styles={'logo': {'max_height': 5, 'adjust': "left"}}).rstrip().split("\n")
+        self.assertLessEqual(len(lines), 5)
+        styles = {'title': {'fgcolor': "red"}}
+        self.assertIn("\x1b[31m", get_banner("TITLE", path=CSV, styles=styles))
+        self.assertIn("(oo)", get_quote(style={'cowsay': "default"}))
+    
+    def test_quotes_with_blank_rows(self):
+        self.addCleanup(os.remove, "blank.csv")
+        with open("blank.csv", 'w') as f:
+            f.write("quote,author\nTest quote,John Doe\n\n\n\n")
+        for _ in range(20):
+            self.assertIn("John Doe", get_quote("blank.csv"))
